@@ -17,7 +17,7 @@ function spawn_model() {
 	N=$2 #Instance Number
 	X=$3
 	Y=$4
-	X=${X:=0.0}
+	X=${X:=1.0}
 	Y=${Y:=$((3*${N}))}
 
 	SUPPORTED_MODELS=("iris" "plane" "standard_vtol" "rover" "r1_rover" "typhoon_h480")

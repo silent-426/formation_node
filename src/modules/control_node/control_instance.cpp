@@ -93,7 +93,42 @@ else
 }
 bool control_instance::Control_posxyz_yaw(float x,float y,float z,float yaw)
 {
-return false;
+    vehicle_local_position_setpoint_s msg{};
+    msg.timestamp = hrt_absolute_time();
+
+    // 1. 设置位置
+    msg.x = x;
+    msg.y = y;
+    msg.z = z;
+
+    // 2. 设置偏航角
+    msg.yaw = yaw;
+
+    // 3. 将不需要控制的速度设为 NAN
+    msg.vx = NAN;
+    msg.vy = NAN;
+    msg.vz = NAN;
+
+    // 4. 【修复报错】将加速度设为 NAN
+    // 新版 PX4 使用数组 acceleration[3]，而不是 acc_x
+    msg.acceleration[0] = NAN;
+    msg.acceleration[1] = NAN;
+    msg.acceleration[2] = NAN;
+
+    // 如果加加速度(jerk)报错，可以注释掉下面三行
+    // msg.jerk[0] = NAN;
+    // msg.jerk[1] = NAN;
+    // msg.jerk[2] = NAN;
+
+    // 5. 【关键修改】使用 static 局部变量作为发布者
+    // "static" 意味着这个变量只会在第一次调用函数时创建，之后会一直保留，
+    // 这样就不需要在头文件(.h)里写任何东西了。
+    static uORB::Publication<vehicle_local_position_setpoint_s> _my_pub{ORB_ID(vehicle_local_position_setpoint)};
+
+    // 6. 发布消息
+    _my_pub.publish(msg);
+
+    return true;
 }
 bool control_instance::Control_posxyz_yawspeed(float x,float y,float z,float yawspeed)
 {

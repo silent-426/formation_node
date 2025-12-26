@@ -18,6 +18,7 @@
 #include <uORB/topics/vehicle_attitude_setpoint.h>
 #include <uORB/topics/trajectory_setpoint.h>
 #include <uORB/topics/vtol_vehicle_status.h>
+#include <math.h> // 需要使用 NAN
 using namespace time_literals;
 
 

@@ -54,36 +54,68 @@ using matrix::wrap_2pi;
  * formulas according to: http://mathworld.wolfram.com/AzimuthalEquidistantProjection.html
  */
 
+/**
+ * 初始化投影参考原点 (切点)
+ * @param lat_0 参考点纬度 (度)
+ * @param lon_0 参考点经度 (度)
+ */
 void MapProjection::initReference(double lat_0, double lon_0, uint64_t timestamp)
 {
 	_ref_timestamp = timestamp;
+
+	// 将参考点经纬度从角度转换为弧度
 	_ref_lat = math::radians(lat_0);
 	_ref_lon = math::radians(lon_0);
+
+	// 预先计算参考维度的正弦和余弦值，提高后续投影计算效率
 	_ref_sin_lat = sin(_ref_lat);
 	_ref_cos_lat = cos(_ref_lat);
+
 	_ref_init_done = true;
 }
 
+/**
+ * 执行投影转换：将地理坐标 (WGS-84) 转换为局部平面坐标 (NE)
+ * 采用等距方位投影 (Azimuthal Equidistant Projection)
+ * @param lat 目标点纬度
+ * @param lon 目标点经度
+ * @param x   输出：北向位移 (米)
+ * @param y   输出：东向位移 (米)
+ */
 void MapProjection::project(double lat, double lon, float &x, float &y) const
 {
+	// 1. 将输入经纬度转换为弧度
 	const double lat_rad = math::radians(lat);
 	const double lon_rad = math::radians(lon);
 
 	const double sin_lat = sin(lat_rad);
 	const double cos_lat = cos(lat_rad);
 
+	// 2. 计算经度差 (Delta Lambda)
 	const double cos_d_lon = cos(lon_rad - _ref_lon);
 
+	// 3. 计算两点间大圆圆心角的余弦值 (基于球面余弦定理)
+	// 公式: cos(c) = sin(φ1)sin(φ2) + cos(φ1)cos(φ2)cos(Δλ)
+	// constrain 用于防止浮点数误差导致结果超出 [-1, 1] 范围，避免 acos 报错
 	const double arg = math::constrain(_ref_sin_lat * sin_lat + _ref_cos_lat * cos_lat * cos_d_lon, -1.0,  1.0);
+
+	// 4. 计算大圆角距离 c (弧度)
 	const double c = acos(arg);
 
+	// 5. 计算修正因子 k
+	// 等距投影要求地图距离等于实际球面弧长
+	// 这里的 k = c / sin(c) 用于将“弦长分量”修正为“弧长”
 	double k = 1.0;
 
 	if (fabs(c) > 0) {
 		k = (c / sin(c));
 	}
 
+	// 6. 计算局部平面坐标 (乘以地球半径 R)
+	// X轴 (North): 对应纬度方向的变化投影
 	x = static_cast<float>(k * (_ref_cos_lat * sin_lat - _ref_sin_lat * cos_lat * cos_d_lon) * CONSTANTS_RADIUS_OF_EARTH);
+
+	// Y轴 (East): 对应经度方向的变化投影
 	y = static_cast<float>(k * cos_lat * sin(lon_rad - _ref_lon) * CONSTANTS_RADIUS_OF_EARTH);
 }
 
